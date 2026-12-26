@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "first-spark",
+  "name": "First Spark",
+  "blurb": "Gentle static and a roomy clock.",
+  "tasks": 5,
+  "chainStart": 3,
+  "chainMax": 5,
+  "coins": 60,
+  "lives": 4,
+  "taskSeconds": 20,
+  "hazardsStart": 1,
+  "hazardsPerTask": 0.5,
+  "hazardSpeed": 14,
+  "speedGrowth": 0.08,
+  "hue": 285
+}

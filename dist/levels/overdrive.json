@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "overdrive",
+  "name": "Overdrive",
+  "blurb": "Long chains, fast static, short clock.",
+  "tasks": 8,
+  "chainStart": 4,
+  "chainMax": 7,
+  "coins": 60,
+  "lives": 3,
+  "taskSeconds": 14,
+  "hazardsStart": 3,
+  "hazardsPerTask": 1,
+  "hazardSpeed": 22,
+  "speedGrowth": 0.12,
+  "hue": 125
+}

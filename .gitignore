@@ -1,0 +1,8 @@
+# Path budget: only generated dependency, cache and scratch directories are ignored.
+# dist/ is deliberately NOT ignored: the committed static export is the delivery.
+node_modules/
+.npm/
+.cache/
+test/scratch/
+*.tgz
+*.log

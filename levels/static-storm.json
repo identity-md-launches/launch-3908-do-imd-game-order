@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "static-storm",
+  "name": "Static Storm",
+  "blurb": "More static after every chain.",
+  "tasks": 6,
+  "chainStart": 3,
+  "chainMax": 6,
+  "coins": 70,
+  "lives": 3,
+  "taskSeconds": 16,
+  "hazardsStart": 2,
+  "hazardsPerTask": 1,
+  "hazardSpeed": 18,
+  "speedGrowth": 0.1,
+  "hue": 255
+}
