@@ -2,7 +2,8 @@
 
 Levels are data. Each level is one file, `levels/<id>.json`, and `levels/index.json` lists the
 ids in the order the first screen shows them. The game reads only that list, then each listed
-file. A level that fails a check is skipped with a console warning; the others still play.
+file. A level that fails a check, or an id in the index that is malformed or repeated, is skipped
+with a console warning; the others still play.
 
 Check a file before adding it:
 
@@ -34,9 +35,9 @@ Every field is required and no other field is allowed. "Whole" means an integer.
 | `tasks` | whole | 3 to 12 | Chains to finish to clear the level. Each finished chain is one task. |
 | `chainStart` | whole | 2 to 6 | Bubbles in the first chain. |
 | `chainMax` | whole | 2 to 8, and at least `chainStart` | Each finished chain adds one bubble, up to this many. |
-| `coins` | whole | 0 to 100 | Total gems that appear during the round. Gems come in rows of 3 to 5 and fade after 7 seconds. |
+| `coins` | whole | 0 to 100 | Total coins that appear during the round. Coins come in rows of 3 to 5 and fade after 7 seconds. |
 | `lives` | whole | 1 to 5 | Hits or timeouts the player can take. |
-| `taskSeconds` | number | 6 to 40 | Seconds on the clock for each chain. Running out costs a life and deals a new chain. |
+| `taskSeconds` | number | 6 to 40, and at least 1.5 x `chainMax` (12 for 8 bubbles) | Seconds on the clock for each chain. Running out costs a life and deals a new chain. The 1.5 seconds per bubble leave time to reach the longest chain on any screen. |
 | `hazardsStart` | whole | 0 to 8 | Red static at the start. |
 | `hazardsPerTask` | number | 0 to 2 | Static added per finished chain (rounded down overall, so `0.5` adds one every two chains). |
 | `hazardSpeed` | number | 8 to 60 | Static speed in percent of the arena's short side per second. |
@@ -45,7 +46,7 @@ Every field is required and no other field is allowed. "Whole" means an integer.
 
 ### Round cap
 
-A gem reports 10 and a chain 50 to the arcade, and one round may pay at most 1000. So every
+A coin reports 10 and a chain 50 to the arcade, and one round may pay at most 1000. So every
 level must satisfy `coins x 10 + tasks x 50 <= 1000`. Plan a good round near the cap; for
 example 6 tasks and 70 coins is exactly 1000.
 

@@ -39,7 +39,8 @@ export function unlock(): void {
     master.gain.value = muted ? 0 : 0.5;
     master.connect(ctx.destination);
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  // Rejects on a machine without an audio device; the game then plays silently.
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
 }
 
 type Wave = OscillatorType;

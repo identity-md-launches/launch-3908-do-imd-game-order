@@ -4,6 +4,8 @@
 export const COIN_VALUE = 10;
 export const TASK_VALUE = 50;
 export const ROUND_CAP = 1000;
+// The clock must leave time to reach the longest chain's bubbles on wide and tall screens alike.
+export const SECONDS_PER_BUBBLE = 1.5;
 
 // [field, kind, min, max]. "int" must be a whole number, "num" any finite number.
 export const NUMBER_FIELDS = [
@@ -62,6 +64,10 @@ export function checkLevel(level, expectedId) {
   }
   if (problems.length === 0) {
     if (level.chainMax < level.chainStart) problems.push('"chainMax" must be at least "chainStart"');
+    if (level.taskSeconds < level.chainMax * SECONDS_PER_BUBBLE)
+      problems.push(
+        `"taskSeconds" must be at least ${SECONDS_PER_BUBBLE} x "chainMax", here ${level.chainMax * SECONDS_PER_BUBBLE}`
+      );
     if (level.hue > 170 && level.hue < 225)
       problems.push('"hue" 171 to 224 is kept for the cyan player spark; use 45 to 170 or 225 to 320');
     const payout = level.coins * COIN_VALUE + level.tasks * TASK_VALUE;

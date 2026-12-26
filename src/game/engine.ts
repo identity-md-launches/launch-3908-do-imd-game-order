@@ -127,6 +127,8 @@ export class Game {
 
   private resize() {
     const rect = this.canvas.getBoundingClientRect();
+    // A frame hidden by its host measures 0; keep the last arena until it shows again.
+    if (this.w && (rect.width === 0 || rect.height === 0)) return;
     const oldW = this.w || rect.width;
     const oldH = this.h || rect.height;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -143,7 +145,18 @@ export class Game {
       o.y = TOP_BAND + (o.y - TOP_BAND) * ((this.h - TOP_BAND) / Math.max(1, oldH - TOP_BAND));
     };
     if (sx !== 1 || sy !== 1) {
-      [...this.nodes, ...this.coins, ...this.hazards].forEach(move);
+      // Sizes and speeds follow the new unit at once, like the spark's own.
+      this.nodes.forEach((n) => (n.r = this.nodeRadius()));
+      this.coins.forEach((c) => (c.r = this.coinRadius()));
+      this.hazards.forEach((hz) => (hz.r = this.hazardRadius()));
+      this.matchHazardSpeed();
+      for (const o of [...this.nodes, ...this.coins, ...this.hazards]) {
+        move(o);
+        const b = this.bounds(o.r);
+        o.x = Math.min(b.x1, Math.max(b.x0, o.x));
+        o.y = Math.min(b.y1, Math.max(b.y0, o.y));
+      }
+      if (this.target) move(this.target);
       const p = { x: this.px, y: this.py };
       move(p);
       this.px = p.x;
@@ -244,6 +257,7 @@ export class Game {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts
     if (KEY_DIRS[e.code] && this.running && !this.paused && !this.over) {
       this.keys.add(e.code);
       this.target = null;
@@ -263,20 +277,37 @@ export class Game {
     return Math.min(this.level.chainMax, this.level.chainStart + this.taskCount);
   }
 
+  private nodeRadius() {
+    return Math.max(20, 5.5 * this.u);
+  }
+
+  private coinRadius() {
+    return Math.max(9, 2.4 * this.u);
+  }
+
+  private hazardRadius() {
+    return Math.max(12, 4 * this.u);
+  }
+
   private hazardSpeed() {
     return this.level.hazardSpeed * this.u * (1 + this.level.speedGrowth * this.taskCount);
   }
 
-  private syncHazards() {
-    const want = Math.floor(this.level.hazardsStart + this.level.hazardsPerTask * this.taskCount);
+  private matchHazardSpeed() {
     const speed = this.hazardSpeed();
     for (const hz of this.hazards) {
       const m = Math.hypot(hz.vx, hz.vy) || 1;
       hz.vx = (hz.vx / m) * speed;
       hz.vy = (hz.vy / m) * speed;
     }
+  }
+
+  private syncHazards() {
+    const want = Math.floor(this.level.hazardsStart + this.level.hazardsPerTask * this.taskCount);
+    const speed = this.hazardSpeed();
+    this.matchHazardSpeed();
     while (this.hazards.length < want) {
-      const r = Math.max(12, 4 * this.u);
+      const r = this.hazardRadius();
       const spot = this.freeSpot(r, 32 * this.u, []);
       const a = rand(0, Math.PI * 2);
       this.hazards.push({ x: spot.x, y: spot.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, warm: 1.1, spin: rand(0, 6) });
@@ -304,7 +335,7 @@ export class Game {
 
   private newChain() {
     const len = this.chainLength();
-    const r = Math.max(20, 5.5 * this.u);
+    const r = this.nodeRadius();
     this.nodes = [];
     for (let n = 1; n <= len; n++) {
       const spot = this.freeSpot(r, 16 * this.u, this.nodes, 6 * this.u);
@@ -319,7 +350,7 @@ export class Game {
   private spawnCoins() {
     if (this.coinBudget <= 0 || this.coins.length >= 3 || this.coinCooldown > 0) return;
     const size = Math.min(this.coinBudget, 3 + Math.floor(rand(0, 3)));
-    const r = Math.max(9, 2.4 * this.u);
+    const r = this.coinRadius();
     const step = r * 3.2;
     const span = step * (size - 1);
     const start = this.freeSpot(span / 2 + r, 24 * this.u, this.nodes);
@@ -693,7 +724,7 @@ export class Game {
       ctx.fillText(String(node.n), node.x + wob, node.y + 1);
     }
 
-    // Coins: spinning gold gems that blink before they fade.
+    // Coins: spinning gold diamonds that blink before they fade.
     for (const c of this.coins) {
       if (c.life < 1.5 && Math.floor(c.life * 8) % 2 === 0) continue;
       const sx = Math.abs(Math.cos(c.spin)) * 0.75 + 0.25;
@@ -793,7 +824,9 @@ export class Game {
     for (const f of this.floaters) {
       ctx.globalAlpha = Math.min(1, f.life * 2);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      // Kept whole inside the canvas and below the top bar, wherever the spark is.
+      const half = ctx.measureText(f.text).width / 2 + 8;
+      ctx.fillText(f.text, Math.min(w - half, Math.max(half, f.x)), Math.max(TOP_BAND + 12, f.y));
     }
     ctx.globalAlpha = 1;
     ctx.restore();

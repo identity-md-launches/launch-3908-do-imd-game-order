@@ -1,4 +1,4 @@
-import { checkIndex, checkLevel } from "../tools/level-rules.mjs";
+import { ID_PATTERN, checkLevel } from "../tools/level-rules.mjs";
 
 export interface Level {
   version: 1;
@@ -25,14 +25,19 @@ async function readJson(url: string): Promise<unknown> {
 }
 
 /**
- * Reads levels/index.json, then each listed level. A level that fails the shared
- * checks in tools/level-rules.mjs is skipped with a warning, never played.
+ * Reads levels/index.json, then each listed level. A bad or repeated id, or a level that
+ * fails the shared checks in tools/level-rules.mjs, is skipped with a warning, never played.
+ * Only an index without a "levels" array stops the game.
  */
 export async function loadLevels(): Promise<Level[]> {
-  const index = await readJson("./levels/index.json");
-  const indexProblems = checkIndex(index);
-  if (indexProblems.length > 0) throw new Error(`levels/index.json: ${indexProblems.join("; ")}`);
-  const ids = (index as { levels: string[] }).levels;
+  const index = (await readJson("./levels/index.json")) as { levels?: unknown } | null;
+  if (!Array.isArray(index?.levels)) throw new Error('levels/index.json has no "levels" list.');
+  const ids: string[] = [];
+  index.levels.forEach((id: unknown, i) => {
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) console.warn(`Skipped levels[${i}] in levels/index.json: not a valid id`);
+    else if (ids.includes(id)) console.warn(`Skipped levels[${i}] in levels/index.json: repeats "${id}"`);
+    else ids.push(id);
+  });
   const results = await Promise.all(
     ids.map(async (id) => {
       try {

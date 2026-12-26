@@ -56,6 +56,9 @@ export function App() {
   const startRound = useCallback(() => {
     if (!level || !canvasRef.current) return;
     unlock();
+    // A restart ends the running round first, so its score is saved and reported.
+    quitting.current = true;
+    gameRef.current?.quit();
     endRound();
     gameRef.current?.destroy();
     try {
@@ -73,12 +76,13 @@ export function App() {
         onAnnounce: setAnnounce,
         onEnd: (res) => {
           endRound();
-          if (quitting.current || res.outcome === "quit") return;
+          // The best score counts however the round ended: won, lost, restarted or left.
           const prev = readBest(level.id);
           const newBest = res.score > prev;
           if (newBest) writeBest(level.id, res.score);
           const best = Math.max(prev, res.score);
           setBests((b) => ({ ...b, [level.id]: best }));
+          if (quitting.current || res.outcome === "quit") return;
           setResult({ ...res, best, newBest });
           setHud(res);
           setPaused(false);
@@ -128,10 +132,11 @@ export function App() {
     setMutedState(isMuted());
   }, []);
 
-  // Keyboard shortcuts: Escape or P pauses, R restarts after a round, M mutes.
+  // Keyboard shortcuts: Escape or P pauses, R restarts after a round, M mutes, arrows
+  // on the menu go to the level list. Ctrl, Cmd and Alt combinations stay with the browser.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.key === "Escape" || e.key === "p" || e.key === "P") && screen === "play") {
         e.preventDefault();
         togglePause();
@@ -141,6 +146,12 @@ export function App() {
       } else if (e.key === "Enter" && screen === "menu" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         startRound();
+      } else if (e.key.startsWith("Arrow") && screen === "menu" && !(e.target instanceof HTMLInputElement)) {
+        const checked = document.querySelector<HTMLInputElement>('input[name="level"]:checked');
+        if (checked) {
+          e.preventDefault();
+          checked.focus();
+        }
       } else if (e.key === "m" || e.key === "M") {
         toggleMute();
       }
@@ -149,19 +160,27 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [screen, paused, togglePause, startRound, toggleMute]);
 
-  // Leaving the tab pauses a running round.
+  // Leaving the tab, or clicking outside the frame the game runs in, pauses a running round.
   useEffect(() => {
+    const pauseRound = () => {
+      if (gameRef.current && screen === "play" && !gameRef.current.isPaused) togglePause();
+    };
     const onHide = () => {
-      if (document.hidden && gameRef.current && screen === "play" && !gameRef.current.isPaused) togglePause();
+      if (document.hidden) pauseRound();
     };
     document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
+    window.addEventListener("blur", pauseRound);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("blur", pauseRound);
+    };
   }, [screen, togglePause]);
 
   useEffect(() => () => gameRef.current?.destroy(), []);
 
   // Move focus to the main action of each screen after a change of screen.
-  // The first menu is left unfocused; Enter starts from there.
+  // The first menu is left unfocused; Enter starts from there. When the round paused
+  // because the page around the frame took focus, wait for it to return, never grab it.
   const primaryRef = useRef<HTMLButtonElement>(null);
   const firstScreen = useRef(true);
   useEffect(() => {
@@ -169,7 +188,14 @@ export function App() {
       firstScreen.current = false;
       return;
     }
-    if (screen !== "play" || paused) primaryRef.current?.focus({ preventScroll: true });
+    if (screen === "play" && !paused) return;
+    const focusPrimary = () => primaryRef.current?.focus({ preventScroll: true });
+    if (document.hasFocus()) {
+      focusPrimary();
+      return;
+    }
+    window.addEventListener("focus", focusPrimary, { once: true });
+    return () => window.removeEventListener("focus", focusPrimary);
   }, [screen, paused]);
 
   const timeShare = hud ? Math.max(0, Math.min(1, hud.timeLeft / hud.taskSeconds)) : 1;
@@ -240,13 +266,25 @@ export function App() {
       {screen === "menu" && (
         <main className="panel menu">
           <h1>Zing Field</h1>
-          <p className="lead">Steer your spark through numbered bubbles in order, grab gold gems and dodge red static.</p>
+          <p className="lead">Touch the bubbles in number order before the clock runs out, grab gold coins and dodge red static.</p>
           {levels && levels.length > 0 && level && (
             <fieldset className="levels">
-              <legend>Level</legend>
+              <legend>
+                Level {levels.indexOf(level) + 1} of {levels.length}
+              </legend>
               {levels.map((l) => (
                 <label key={l.id} className="level-option" style={{ "--level-hue": l.hue } as React.CSSProperties}>
-                  <input type="radio" name="level" value={l.id} checked={l.id === level.id} onChange={() => setLevelId(l.id)} />
+                  <input
+                    type="radio"
+                    name="level"
+                    value={l.id}
+                    checked={l.id === level.id}
+                    onChange={(e) => {
+                      setLevelId(l.id);
+                      // WebKit ignores scroll-padding when focus moves, which can leave the row behind Start.
+                      e.currentTarget.scrollIntoView({ block: "nearest" });
+                    }}
+                  />
                   <span className="level-name">{l.name}</span>
                   <span className="level-blurb">{l.blurb}</span>
                   <span className="level-best">{bests[l.id] ? `Best ${bests[l.id]}` : "New"}</span>
